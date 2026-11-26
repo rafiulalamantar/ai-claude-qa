@@ -11,7 +11,7 @@ test.describe('Register', () => {
 
     // 1. Fill valid unique data and double-click Register
     await registerPage.fillForm(newRegistration());
-    await registerPage.registerButton.dblclick();
+    await registerPage.doubleClickSubmit();
 
     // Only the success outcome is expected; no duplicate-user error toast after success.
     await registerPage.waitForToast(messages.register.success);

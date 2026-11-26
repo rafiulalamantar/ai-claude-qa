@@ -12,7 +12,7 @@ test.describe('Login', () => {
     await loginPage.waitForToast(messages.login.incorrectCredentials);
 
     await loginPage.passwordInput.fill(demoUser.password);
-    await loginPage.loginButton.click();
+    await loginPage.submit();
     await expect(page).toHaveURL(/\/client\/dashboard\/dash/);
     await expect(dashboardPage.header.signOutButton).toBeVisible();
   });

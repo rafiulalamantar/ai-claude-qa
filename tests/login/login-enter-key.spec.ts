@@ -9,7 +9,7 @@ test.describe('Login', () => {
     await loginPage.open();
     await loginPage.emailInput.fill(demoUser.email);
     await loginPage.passwordInput.fill(demoUser.password);
-    await loginPage.passwordInput.press('Enter');
+    await loginPage.submitWithEnter();
     await expect(page).toHaveURL(/\/client\/dashboard\/dash/);
     await expect(dashboardPage.header.signOutButton).toBeVisible();
   });

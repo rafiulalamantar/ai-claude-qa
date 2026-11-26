@@ -9,7 +9,7 @@ test.describe('Login', () => {
     // 1. Fill valid email only, click Login
     await loginPage.open();
     await loginPage.emailInput.fill(demoUser.email);
-    await loginPage.loginButton.click();
+    await loginPage.submit();
     await expect(loginPage.fieldError(messages.login.passwordRequired)).toBeVisible();
     await expect(loginPage.fieldError(messages.login.emailRequired)).toBeHidden();
   });

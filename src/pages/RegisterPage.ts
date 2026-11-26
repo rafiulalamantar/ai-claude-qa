@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { waitForAuthSlot } from '../support/authRateLimit';
 
 export type Occupation = 'Doctor' | 'Student' | 'Engineer' | 'Scientist';
 export type Gender = 'Male' | 'Female';
@@ -71,8 +72,16 @@ export class RegisterPage extends BasePage {
     await this.adultCheckbox.setChecked(data.isAdult);
   }
 
+  /** Click Register. Waits for a rate-limit slot first (see src/support/authRateLimit.ts). */
   async submit(): Promise<void> {
+    await waitForAuthSlot();
     await this.registerButton.click();
+  }
+
+  /** Double-click Register; reserves two rate-limit slots, since it may send two requests. */
+  async doubleClickSubmit(): Promise<void> {
+    await waitForAuthSlot(2);
+    await this.registerButton.dblclick();
   }
 
   /** Fill the form and submit. Assertions on the outcome belong in the spec. */

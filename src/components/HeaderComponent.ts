@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { BaseComponent } from './BaseComponent';
+import { waitForAuthSlot } from '../support/authRateLimit';
 
 /** Top navigation bar shown to logged-in users. */
 export class HeaderComponent extends BaseComponent {
@@ -16,7 +17,9 @@ export class HeaderComponent extends BaseComponent {
     this.signOutButton = root.getByRole('button', { name: 'Sign Out' });
   }
 
+  /** Sign Out calls POST /auth/logout, which shares the auth rate limit. */
   async signOut(): Promise<void> {
+    await waitForAuthSlot();
     await this.signOutButton.click();
   }
 }

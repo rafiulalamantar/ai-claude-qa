@@ -20,6 +20,7 @@ The suite was planned, generated and healed with Claude Code and the Playwright 
 tests/            spec files (*.spec.ts) — no locators here
 src/pages/        page objects, each extends BasePage
 src/components/   reusable UI parts (e.g. HeaderComponent)
+src/support/      test infrastructure (auth rate limiter)
 src/fixtures/     test.extend fixtures that inject page objects
 test-data/        static test data: users, expected messages (no secrets)
 specs/            test plans (Markdown)
@@ -119,13 +120,20 @@ npx playwright test <file> --debug                    # debug one spec
 npx playwright show-report                            # open the last HTML report
 ```
 
-> **Login rate limit:** the site allows **10 login attempts per minute per IP**, across all accounts, and then returns `429 Too Many Attempts`. A full run of the Login suite makes more attempts than that, so for a reliable run use one browser and one worker:
->
-> ```bash
-> npx playwright test tests/login --project=chromium --workers=1
-> ```
->
-> Even then, some login tests can hit the limit. Failures where the expected toast never appears are usually this, not a real bug.
+### Auth rate limit
+
+The site allows **10 auth requests per minute per IP**. Login, logout, register and password reset share that limit across all accounts, and requests over it get `429 Too Many Attempts`. The suite handles this in [`src/support/authRateLimit.ts`](src/support/authRateLimit.ts), in two layers:
+
+1. **Throttle before submitting.** Page objects call `waitForAuthSlot()` before clicking Login, Sign Out, Register or Save New Password. Attempts are counted in a lock-protected file in the OS temp folder, so all workers and browser projects share one budget of 9 per minute. The spec's `expect` timers start only once the request can go through, and the test timeout grows by the time spent waiting.
+2. **Retry on `429`.** An automatic fixture (`authRetry` in `src/fixtures`) catches any `429` that still gets through, waits for the `Retry-After` the server sends, and replays the request before the page sees it.
+
+So specs submit forms through page-object methods (`loginPage.submit()`, `submitWithEnter()`, `doubleClickSubmit()`, `registerPage.submit()` …), never by clicking the button directly.
+
+Because of the limit, a full auth run takes several minutes; that is the site's limit, not slow tests. To change the budget (for example if the limit is raised), set `AUTH_RATE_LIMIT`:
+
+```bash
+AUTH_RATE_LIMIT=50 npx playwright test
+```
 
 ## Playwright agents
 
@@ -196,7 +204,7 @@ All 18 Login specs use the button through `loginPage`, so this one change fixed 
 - **The generator only writes spec files.** It can't create page objects or fixtures, so add those first and tell the generator which API to use.
 - **Run browser agents one at a time.** Parallel agents share one MCP browser and navigate it away from each other's pages.
 - **Check what the agents assumed.** Where the generator couldn't observe something, it guessed. For example, it assumed registration redirects to login, but the app shows a success panel instead. Run every generated spec and fix guesses like this.
-- **Tell the healer about the rate limit.** Otherwise it may try to "fix" failures caused by `429` responses, which aren't test bugs.
+- **Tell the healer about the rate limit.** Otherwise it may try to "fix" failures caused by `429` responses, which aren't test bugs. The limiter in `src/support/` now handles them.
 
 ## Conventions
 

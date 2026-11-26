@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { waitForAuthSlot } from '../support/authRateLimit';
 
 export type PasswordResetData = {
   email: string;
@@ -31,7 +32,9 @@ export class ForgotPasswordPage extends BasePage {
     this.backToLoginLink = page.getByRole('link', { name: 'Back to login' });
   }
 
+  /** Click Save New Password. Waits for a rate-limit slot first (see src/support/authRateLimit.ts). */
   async submit(): Promise<void> {
+    await waitForAuthSlot();
     await this.saveButton.click();
   }
 

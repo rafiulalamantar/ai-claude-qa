@@ -20,7 +20,7 @@ test.describe('Login', () => {
     // 2. Fill valid credentials and double-click Login
     await loginPage.emailInput.fill(demoUser.email);
     await loginPage.passwordInput.fill(demoUser.password);
-    await loginPage.loginButton.dblclick();
+    await loginPage.doubleClickSubmit();
     await expect(page).toHaveURL(/\/client\/dashboard\/dash/);
     await expect(dashboardPage.header.signOutButton).toBeVisible();
     await dashboardPage.waitForToastToDisappear(messages.login.incorrectCredentials);
