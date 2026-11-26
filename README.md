@@ -43,14 +43,72 @@ test('Successful login with demo account', async ({ page, loginPage }) => {
 
 So when the UI changes, the fix goes in one page object, not in every spec.
 
-## Getting started
+## Installation
 
-Requires Node.js 18+.
+### Prerequisites
+
+| Tool | Version | Needed for |
+|---|---|---|
+| [Node.js](https://nodejs.org/) | 18 or newer (LTS recommended) | Running the tests |
+| npm | Comes with Node.js | Installing dependencies |
+| Git | Any recent version | Cloning the repo |
+| [Claude Code](https://claude.com/claude-code) | Latest | Optional: only for the AI agents below |
+
+Check what you have:
 
 ```bash
-npm install
-npx playwright install
+node --version
+npm --version
+git --version
 ```
+
+### 1. Clone the repository
+
+```bash
+git clone <repo-url> ai-claude-qa
+cd ai-claude-qa
+```
+
+### 2. Install dependencies
+
+```bash
+npm ci
+```
+
+`npm ci` installs the exact versions from `package-lock.json`: `@playwright/test` and `@types/node`. Use `npm install` instead if you want to update the lock file.
+
+### 3. Install the browsers
+
+```bash
+npx playwright install --with-deps
+```
+
+This downloads Chromium, Firefox and WebKit. `--with-deps` also installs the system libraries the browsers need, which matters on Linux and CI. On macOS and Windows, `npx playwright install` is enough.
+
+To install only one browser:
+
+```bash
+npx playwright install chromium
+```
+
+### 4. Check the setup
+
+```bash
+npx playwright test tests/seed.spec.ts --project=chromium
+```
+
+It should print `1 passed`. The seed test opens the login page at `https://www.qapracticelabs.com`, the `baseURL` in `playwright.config.ts`. You need internet access, since the tests run against the live site.
+
+### 5. Optional: set up the AI agents
+
+You only need this to plan, generate or heal tests with AI. Running the tests doesn't need it.
+
+1. Install Claude Code: `npm install -g @anthropic-ai/claude-code`.
+2. Start it in the project folder: `claude`.
+3. Approve the `playwright-test` MCP server when Claude Code asks. It's defined in `.mcp.json` and starts with `npx playwright run-test-mcp-server`.
+4. Run `/agents` to check that the three Playwright agents are listed.
+
+See [Playwright agents](#playwright-agents) for how to use them.
 
 ## Running tests
 
@@ -68,6 +126,77 @@ npx playwright show-report                            # open the last HTML repor
 > ```
 >
 > Even then, some login tests can hit the limit. Failures where the expected toast never appears are usually this, not a real bug.
+
+## Playwright agents
+
+This suite was built with the three [Playwright test agents](https://playwright.dev/docs/test-agents), running inside Claude Code. They're defined in `.claude/agents/` and were created with:
+
+```bash
+npx playwright init-agents --loop=claude
+```
+
+That command writes the agent files and `.mcp.json`. The agents drive a real browser through the `playwright-test` MCP server, so they work from what the page actually shows rather than guessing.
+
+| Agent | File | What it does | Input | Output |
+|---|---|---|---|---|
+| **Planner** | `playwright-test-planner.md` | Explores the site in a browser and writes a test plan | A seed test and a goal | A Markdown plan in `specs/` |
+| **Generator** | `playwright-test-generator.md` | Carries out each plan step in the browser and turns the steps into a spec | A plan scenario | One `*.spec.ts` per scenario |
+| **Healer** | `playwright-test-healer.md` | Runs failing tests, replays them, looks at the live page and fixes the cause | Failing tests | Fixed locators, waits or setup, or `test.fixme` |
+
+### The seed test
+
+`tests/seed.spec.ts` is where every agent session starts. It imports from `src/fixtures` and opens the login page, so the agents begin in the right place and copy the project's fixture pattern.
+
+### Workflow
+
+Each step is a prompt in Claude Code:
+
+**1. Plan**
+
+```text
+Use the playwright-test-planner agent.
+Seed test: tests/seed.spec.ts
+Explore the login and form features of the site and create a test plan covering
+happy paths, validation errors and edge cases.
+Save it as specs/login-and-forms.md.
+```
+
+**2. Generate**
+
+```text
+Use the playwright-test-generator agent.
+Generate tests for the scenarios in specs/login-and-forms.md.
+Follow CLAUDE.md strictly: reuse existing page objects, create new ones only if missing,
+inject them via fixtures, and keep specs free of locators.
+```
+
+**3. Heal**
+
+```text
+Use the playwright-test-healer agent.
+Run the tests in tests/login/, find the failures, replay them, and fix them.
+Only fix locators, waits or navigation. Do not change any assertion.
+```
+
+`CLAUDE.md` is loaded into every session, so the agents follow the project rules: where locators live, which locators to prefer, and never changing an assertion to make a test pass.
+
+### Healing example
+
+To test the healer, the login button locator in `LoginPage.ts` was broken on purpose. 14 Login tests failed. The healer looked at the live page, saw that the button is named `Login`, and fixed one line:
+
+```diff
+-    this.loginButton = page.getByRole('button', { name: 'Log in now', exact: true });
++    this.loginButton = page.getByRole('button', { name: 'Login', exact: true });
+```
+
+All 18 Login specs use the button through `loginPage`, so this one change fixed every one of them, and no spec file changed.
+
+### Lessons from using the agents
+
+- **The generator only writes spec files.** It can't create page objects or fixtures, so add those first and tell the generator which API to use.
+- **Run browser agents one at a time.** Parallel agents share one MCP browser and navigate it away from each other's pages.
+- **Check what the agents assumed.** Where the generator couldn't observe something, it guessed. For example, it assumed registration redirects to login, but the app shows a success panel instead. Run every generated spec and fix guesses like this.
+- **Tell the healer about the rate limit.** Otherwise it may try to "fix" failures caused by `429` responses, which aren't test bugs.
 
 ## Conventions
 
